@@ -79,9 +79,11 @@ window* win_create(mem_arena* arena, u32 width, u32 height, string8 title) {
         goto fail;
     }
 
-    _w32_update_win_dpi(win);
-
     ShowWindow(win->plat_info->window, SW_SHOW);
+
+    // TODO: something is not working correctly here with two monitors. Look 
+    // further into this later
+    _w32_update_win_dpi(win);
 
     return win;
 

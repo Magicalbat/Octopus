@@ -1,10 +1,4 @@
 
-typedef struct {
-    u32 family;
-    u32 index;
-    VkQueue queue;
-} win_vk_queue;
-
 // Global program level state
 typedef struct {
     VkInstance instance;
@@ -12,8 +6,8 @@ typedef struct {
     
     VkDevice device;
     
-    win_vk_queue graphics_queue;
-    win_vk_queue compute_queue;
+    VkQueue queue;
+    u32 queue_family;
 
     b8 initialized;
 } win_vk_global_state;
@@ -23,6 +17,7 @@ typedef struct {
     VkSurfaceKHR surface;
 
     VkSwapchainKHR swapchain;
+
     u32 swapchain_img_count;
     VkImage* swapchain_imgs;
     VkImageView* swapchain_img_views;
