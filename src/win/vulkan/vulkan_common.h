@@ -15,6 +15,7 @@ typedef struct {
 // Per-window state
 typedef struct {
     VkSurfaceKHR surface;
+    VkSurfaceFormatKHR surface_format;
 
     VkSwapchainKHR swapchain;
 

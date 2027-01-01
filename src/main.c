@@ -27,6 +27,127 @@ int main(void) {
     window* win = win_create(perm_arena, 1280, 720, STR8_LIT("Octopus"));
     win_make_current(win);
 
+    VkShaderModule shader_module = NULL;
+    {
+        mem_arena_temp scratch = arena_scratch_get(NULL, 0);
+
+        string8 shader_code = plat_file_read(scratch.arena, STR8_LIT("spirv/test.spv"));
+
+        vkCreateShaderModule(
+            vk_state.device, &(VkShaderModuleCreateInfo){
+                .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
+                .codeSize = shader_code.size,
+                .pCode = (const u32*)shader_code.str,
+            }, NULL, &shader_module
+        );
+
+        arena_scratch_release(scratch);
+    }
+
+    VkPipelineLayout pipeline_layout = NULL;
+    vkCreatePipelineLayout(
+        vk_state.device, &(VkPipelineLayoutCreateInfo){
+            .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
+        }, NULL, &pipeline_layout
+    );
+
+    VkPipelineShaderStageCreateInfo shader_stages[2] = {
+        (VkPipelineShaderStageCreateInfo){
+            .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+            .stage = VK_SHADER_STAGE_VERTEX_BIT,
+            .module = shader_module,
+            .pName = "vertMain",
+        },
+        (VkPipelineShaderStageCreateInfo){
+            .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+            .stage = VK_SHADER_STAGE_FRAGMENT_BIT,
+            .module = shader_module,
+            .pName = "fragMain",
+        }
+    };
+
+    VkDynamicState dynamic_states[] = {
+        VK_DYNAMIC_STATE_VIEWPORT,
+    };
+
+    VkPipeline graphics_pipeline = NULL;
+    vkCreateGraphicsPipelines(
+        vk_state.device, VK_NULL_HANDLE, 1,
+        &(VkGraphicsPipelineCreateInfo){
+            .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
+
+            // This is required because of the dynamic rendering 
+            .pNext = &(VkPipelineRenderingCreateInfo){
+                .sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO,
+                .colorAttachmentCount = 1,
+                .pColorAttachmentFormats = &win->gfx_info->vk.surface_format.format,
+            },
+
+            .stageCount = 2,
+            .pStages = shader_stages,
+
+            .pVertexInputState = &(VkPipelineVertexInputStateCreateInfo){
+                .sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
+            },
+            .pInputAssemblyState = &(VkPipelineInputAssemblyStateCreateInfo){
+                .sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
+                .topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST,
+            },
+            .pViewportState = &(VkPipelineViewportStateCreateInfo){
+                .sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO,
+                .viewportCount = 1,
+            },
+            .pRasterizationState = &(VkPipelineRasterizationStateCreateInfo){
+                .sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
+                .depthClampEnable = VK_FALSE,
+                .rasterizerDiscardEnable = VK_FALSE,
+                .polygonMode = VK_POLYGON_MODE_FILL,
+                .cullMode = VK_CULL_MODE_BACK_BIT,
+                .frontFace = VK_FRONT_FACE_CLOCKWISE,
+                .depthBiasEnable = VK_FALSE,
+                .lineWidth = 1.0f,
+            },
+            .pMultisampleState = &(VkPipelineMultisampleStateCreateInfo){
+                .sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
+                .rasterizationSamples = VK_SAMPLE_COUNT_1_BIT,
+                .sampleShadingEnable = VK_FALSE,
+            },
+            .pColorBlendState = &(VkPipelineColorBlendStateCreateInfo){
+                .sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
+                .logicOpEnable = VK_FALSE,
+                .logicOp = VK_LOGIC_OP_COPY,
+                .attachmentCount = 1,
+                .pAttachments = &(VkPipelineColorBlendAttachmentState){
+                    .blendEnable = VK_FALSE,
+                    .colorWriteMask = VK_COLOR_COMPONENT_R_BIT |
+                        VK_COLOR_COMPONENT_G_BIT |
+                        VK_COLOR_COMPONENT_B_BIT |
+                        VK_COLOR_COMPONENT_A_BIT,
+                },
+            },
+            .pDynamicState = &(VkPipelineDynamicStateCreateInfo){
+                .sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,
+                .dynamicStateCount = ARRAY_LEN(dynamic_states),
+                .pDynamicStates = dynamic_states,
+            },
+
+            .layout = pipeline_layout,
+
+            // Null because of dynamic rendering
+            .renderPass = NULL,
+        },
+        NULL, &graphics_pipeline
+    );
+
+    VkCommandPool cmd_pool = NULL;
+    vkCreateCommandPool(
+        vk_state.device, &(VkCommandPoolCreateInfo){
+            .sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
+            .flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT,
+            .queueFamilyIndex = vk_state.queue_family,
+        }, NULL, &cmd_pool
+    );
+
     // End of setup error frame
     {
         mem_arena_temp scratch = arena_scratch_get(NULL, 0);
@@ -75,6 +196,11 @@ int main(void) {
             arena_scratch_release(scratch);
         }
     }
+
+    vkDestroyCommandPool(vk_state.device, cmd_pool, NULL);
+    vkDestroyPipeline(vk_state.device, graphics_pipeline, NULL);
+    vkDestroyPipelineLayout(vk_state.device, pipeline_layout, NULL);
+    vkDestroyShaderModule(vk_state.device, shader_module, NULL);
 
     win_destroy(win);
 

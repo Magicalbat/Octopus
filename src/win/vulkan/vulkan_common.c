@@ -403,7 +403,7 @@ VkPresentModeKHR _vk_choose_present_mode(VkSurfaceKHR surface);
 b32 _win_vk_equip_gfx(
     mem_arena* arena, window* win, win_vk_local_state* win_vk
 ) {
-    VkSurfaceFormatKHR format = _vk_choose_format(win_vk->surface);
+    win_vk->surface_format = _vk_choose_format(win_vk->surface);
     VkPresentModeKHR present_mode = _vk_choose_present_mode(win_vk->surface);
 
     VkSurfaceCapabilitiesKHR capabilities = { 0 };
@@ -435,8 +435,8 @@ b32 _win_vk_equip_gfx(
         .sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
         .surface = win_vk->surface,
         .minImageCount = min_image_count,
-        .imageFormat = format.format,
-        .imageColorSpace = format.colorSpace,
+        .imageFormat = win_vk->surface_format.format,
+        .imageColorSpace = win_vk->surface_format.colorSpace,
         .imageExtent = (VkExtent2D){
             .width = surface_width,
             .height = surface_height
@@ -481,7 +481,7 @@ b32 _win_vk_equip_gfx(
     VkImageViewCreateInfo img_view_create_info = {
         .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
         .viewType = VK_IMAGE_VIEW_TYPE_2D,
-        .format = format.format,
+        .format = win_vk->surface_format.format,
         .subresourceRange = {
             .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
             .levelCount = 1,
