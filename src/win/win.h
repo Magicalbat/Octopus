@@ -40,9 +40,9 @@ typedef struct window {
     u32 flags;
 
     // Physical DPI of the monitor
-    u32 raw_dpi;
-    // DPI given by the OS for scaling UI
-    u32 dpi;
+    v2_f32 dpi;
+    // OS-level UI scale
+    v2_f32 ui_scale;
 
     v2_f32 prev_mouse_pos;
     b8 prev_mouse_buttons[WIN_MB_COUNT];

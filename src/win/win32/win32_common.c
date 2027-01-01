@@ -37,7 +37,7 @@ window* win_create(mem_arena* arena, u32 width, u32 height, string8 title) {
     win->height = height;
     win->plat_info = PUSH_STRUCT(maybe_temp.arena, _win_plat_info);
 
-    win->plat_info->win_data_no_arena = (_w32_win_data) {
+    win->plat_info->win_data_no_arena = (_w32_win_data){
         .win = win
     };
 
@@ -81,8 +81,6 @@ window* win_create(mem_arena* arena, u32 width, u32 height, string8 title) {
 
     ShowWindow(win->plat_info->window, SW_SHOW);
 
-    // TODO: something is not working correctly here with two monitors. Look 
-    // further into this later
     _w32_update_win_dpi(win);
 
     return win;
@@ -551,8 +549,6 @@ static LRESULT CALLBACK _w32_window_proc(
         case WM_DPICHANGED: {
             post_event = false;
 
-            _w32_update_win_dpi(win);
-
             const RECT* new_win_rect = (RECT*)lParam;
             SetWindowPos(
                 win->plat_info->window, NULL,
@@ -561,6 +557,8 @@ static LRESULT CALLBACK _w32_window_proc(
                 new_win_rect->bottom - new_win_rect->top,
                 SWP_NOZORDER | SWP_NOACTIVATE
             );
+
+            _w32_update_win_dpi(win);
         } break;
 
         case WM_SIZE: {
@@ -599,13 +597,16 @@ static void _w32_update_win_dpi(window* win) {
         MONITOR_DEFAULTTONEAREST
     );
 
-    u32 raw_dpi = 96;
-    GetDpiForMonitor(monitor, MDT_RAW_DPI, &raw_dpi, &raw_dpi);
-    u32 effective_dpi = 96;
-    GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &effective_dpi, &effective_dpi);
+    u32 raw_dpi_x = 96, raw_dpi_y = 96;
+    GetDpiForMonitor(monitor, MDT_RAW_DPI, &raw_dpi_x, &raw_dpi_y);
+    u32 eff_dpi_x, eff_dpi_y = 96;
+    GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &eff_dpi_x, &eff_dpi_y);
 
-    win->dpi = effective_dpi;
-    win->raw_dpi = raw_dpi;
+    win->dpi.x = (f32)raw_dpi_x;
+    win->dpi.y = (f32)raw_dpi_y;
+
+    win->ui_scale.x = (f32)eff_dpi_x / 96.0f;
+    win->ui_scale.y = (f32)eff_dpi_y / 96.0f;
 }
 
 static b32 _w32_register_win_class(void) {
